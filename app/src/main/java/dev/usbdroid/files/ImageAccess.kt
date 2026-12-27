@@ -50,7 +50,7 @@ class ImageAccess(private val context: Context, private val usb: UsbController) 
  }
  suspend fun refresh() = usb.serialized { _mounts.value = load().filter { mounted(it.directory) } }
  suspend fun mount(image: String, title: String, readOnly: Boolean, partition: Int? = null): LocalImage {
-  val status = usb.inspect(); check(status.root) { status.error ?: "Root required" }
+  val status = usb.inspect().requireScanned()
   return usb.serialized {
    val path = run("readlink -f ${q(image)}"); require(path.startsWith('/'))
    val entries = load(); entries.firstOrNull { it.image == path && mounted(it.directory) }?.let { require(partition == null || it.partition == partition) { "Unmount the current partition first" }; return@serialized it }

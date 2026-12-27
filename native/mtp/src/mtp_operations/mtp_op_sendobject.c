@@ -109,6 +109,8 @@ uint32_t mtp_op_SendObject(mtp_ctx * ctx,MTP_PACKET_HEADER * mtp_packet_hdr, int
 
 						if(sz > 0)
 						{
+							if(ctx->traffic)
+								__atomic_fetch_add(&ctx->traffic->written_bytes, sz, __ATOMIC_RELAXED);
 							if( write(file, tmp_ptr, sz) != sz)
 							{
 								// TODO : Handle this error case properly
@@ -134,6 +136,8 @@ uint32_t mtp_op_SendObject(mtp_ctx * ctx,MTP_PACKET_HEADER * mtp_packet_hdr, int
 
 							if( sz >= 0 )
 							{
+								if(ctx->traffic && sz > 0)
+									__atomic_fetch_add(&ctx->traffic->written_bytes, sz, __ATOMIC_RELAXED);
 								if( write(file, tmp_ptr, sz) != sz)
 								{
 									// TODO : Handle this error case properly

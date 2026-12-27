@@ -82,8 +82,11 @@ import dev.usbdroid.usb.HostMode
       val systems = buildList { add("auto" to stringResource(R.string.setup_auto)); if(configfs) add("configfs" to "ConfigFS"); if(legacy) { add("setprop" to "Android setprop"); add("functions" to "Android functions"); add("samsung" to "Samsung UMS") } }
       systems.forEach { (id, title) -> ListItem(headlineContent = { Text(title) }, leadingContent = { RadioButton(p.usbSystem == id, { model.settings(p.copy(usbSystem = id)) }, enabled = !state.working("settings") && !state.usbWorking()) }, colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) }
       BusyTextButton(stringResource(R.string.setup_refresh), state.rootBusy, model::inspect)
-      if(state.usb.luns.isEmpty()) { Text(stringResource(R.string.setup_no_lun), color = MaterialTheme.colorScheme.error); BusyButton(stringResource(R.string.setup_prepare), state.working("prepare"), model::prepare) }
-      else { Text(stringResource(R.string.setup_lun_count, state.usb.luns.size)); state.usb.luns.forEach { device -> Text(device.title, style = MaterialTheme.typography.bodySmall) } }
+      if(state.usb.luns.isEmpty() || state.usb.configfsError != null) {
+       Text(state.usb.problemText() ?: stringResource(R.string.setup_no_lun), color = MaterialTheme.colorScheme.error)
+       BusyButton(stringResource(R.string.setup_prepare), state.working("prepare"), model::prepare)
+      }
+      if(state.usb.luns.isNotEmpty()) { Text(stringResource(R.string.setup_lun_count, state.usb.luns.size)); state.usb.luns.forEach { device -> Text(device.title, style = MaterialTheme.typography.bodySmall) } }
      }
      5 -> {
       Text(stringResource(R.string.setup_test_body))

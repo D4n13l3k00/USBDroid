@@ -3,7 +3,12 @@
  <string name="layout_none">Без таблицы</string>
  <string name="layout_hint">MBR и GPT создают один раздел. Размер образа включает таблицу разделов.</string>
  <string name="usb_assigned_count">Назначено образов USB: %1$d</string>
- <string name="usb_access_unavailable">Обращения к накопителю: нет данных ядра</string>
+ <string name="usb_access_unavailable">Статистика USB недоступна</string>
+ <string name="usb_traffic_read">Чтение</string>
+ <string name="usb_traffic_write">Запись</string>
+ <string name="usb_traffic_total">За сеанс: %1$s</string>
+ <string name="usb_traffic_window">−%1$d с</string>
+ <string name="usb_traffic_now">Сейчас</string>
  <string name="usb_connection_suspended">USB-соединение приостановлено</string>
  <string name="folder_mtp_ready">MTP готов; ожидание подключения по USB</string>
 </resources>

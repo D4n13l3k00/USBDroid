@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/D4n13l3k00/USBDroid/actions/workflows/check.yml"><img src="https://github.com/D4n13l3k00/USBDroid/actions/workflows/check.yml/badge.svg" alt="CI: Build and check"></a>
-  <a href="https://github.com/D4n13l3k00/USBDroid/releases"><img src="https://img.shields.io/badge/version-v1.3.0-blue" alt="Версия v1.3.0"></a>
+  <a href="https://github.com/D4n13l3k00/USBDroid/releases"><img src="https://img.shields.io/badge/version-v1.4.0-blue" alt="Версия v1.4.0"></a>
   <a href="https://github.com/D4n13l3k00/USBDroid/releases"><img src="https://img.shields.io/github/downloads/D4n13l3k00/USBDroid/total" alt="Скачивания релизов"></a>
   <img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+">
   <img src="https://img.shields.io/badge/root-required-orange" alt="Требуется root">
@@ -18,6 +18,7 @@
 ## 💾 Возможности
 
 - Подключение образов только для чтения, с записью или как CD-ROM. Поддержка нескольких образов при наличии свободных LUN;
+- Индикаторы чтения и записи на компьютере, скорость, объём за сеанс и график за 30 секунд. Для образов нужны доступные счётчики ядра, для MTP учитываются только данные файлов;
 - Библиотека образов с импортом и экспортом. Можно хранить файлы в папке приложения или подключать существующие внешние файлы;
 - Создание пустых и отформатированных образов: FAT16, FAT32, exFAT, ext4, NTFS и Btrfs. Изменение размера файлов и вычисление контрольных сумм;
 - Загрузки из каталогов и по прямым ссылкам. Встроенный isohybrid для подготовки подходящих ISO к USB-загрузке;

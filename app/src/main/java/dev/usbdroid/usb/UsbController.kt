@@ -59,7 +59,13 @@ class UsbIo(val shell: Shell) {
 data class Lun(val path: String, val file: String, val readOnly: Boolean, val cdrom: Boolean, val supportsReadOnly: Boolean, val supportsCdrom: Boolean) { val title get() = path.substringAfter("functions/", path.removePrefix("/sys/")) }
 data class UsbCapabilities(val backend: String, val readOnly: Boolean, val cdrom: Boolean)
 data class HostingSession(val lun: String, val image: String, val backend: String)
-data class UsbStatus(val root: Boolean = false, val mode: String = "", val cable: String = "", val luns: List<Lun> = emptyList(), val error: String? = null)
+data class UsbStatus(val root: Boolean = false, val mode: String = "", val cable: String = "", val luns: List<Lun> = emptyList(), val error: String? = null, val configfsError: String? = null) {
+ // An empty list after a failed scan is not evidence that an image is detached.
+ internal fun requireScanned(): UsbStatus {
+  check(root && error == null) { error ?: "Root required" }
+  return this
+ }
+}
 enum class CompatibilityCheck { NO_SESSIONS, HEALTHY, REPAIRED }
 enum class HostMode(val label: String, val ro: Boolean, val cd: Boolean) { READ_ONLY("USB • read only", true, false), WRITABLE("USB • read / write", false, false), CDROM("CD-ROM", true, true) }
 
@@ -200,7 +206,7 @@ class UsbController(private val file: File, shell: Shell = SuShell) {
    val mtp=JSONObject(mtpJournal.readText()); val folder=mtp.getString("folder").trimEnd('/')
    require(!(mtp.optString("boot")==io.read("/proc/sys/kernel/random/boot_id") && (canonical==folder || canonical.startsWith(folder+"/")))) { "Disconnect the MTP folder containing this image first" }
   }
-  val status=inspectNow(); check(status.root) { status.error ?: "Root required" }
+  val status = inspectNow().requireScanned()
   require(status.luns.none { it.file==canonical || it.file==path }) { "Eject the image from USB first" }
   block()
  }
@@ -239,22 +245,38 @@ class UsbController(private val file: File, shell: Shell = SuShell) {
   if(cable != previous.cable || luns != previous.luns) _changes.tryEmit(previous.copy(cable = cable, luns = luns))
  } }
  suspend fun inspect(): UsbStatus = withContext(Dispatchers.IO) { mutex.withLock { inspectNow().also { _changes.tryEmit(it) } } }
- private fun inspectNow(): UsbStatus = try {
-  check(io.shell.run("id -u") == "0") { "Root access denied; allow USBDroid in KernelSU / Magisk" }
-  ensurePrivateGadget()
+ // Some kernels reject additional gadgets. Only retry creation on explicit preparation,
+ // but always rediscover existing LUNs, including those owned by Android.
+ private var configfsError: String? = null
+ private fun inspectNow(): UsbStatus {
+  try {
+   check(io.shell.run("id -u") == "0") { "Root access denied; allow USBDroid in KernelSU / Magisk" }
+  } catch(e: Exception) { return UsbStatus(error = e.message ?: e.toString()) }
+  if(configfsError == null) {
+   try { ensurePrivateGadget() } catch(e: Exception) { configfsError = e.message ?: e.toString() }
+  }
+  return try { scanLuns() } catch(e: Exception) {
+   UsbStatus(root = true, error = "USB: ${e.message ?: e}", configfsError = configfsError)
+  }
+ }
+ private fun scanLuns(): UsbStatus {
   val paths = io.shell.run("""
    for base in /config/usb_gadget /sys/kernel/config/usb_gadget; do for p in "${'$'}base"/*/functions/mass_storage.*/lun.*/file; do [ -f "${'$'}p" ] && readlink -f "${'$'}p"; done; done
    for p in /sys/class/android_usb/android*/f_mass_storage/lun*/file; do [ -f "${'$'}p" ] && readlink -f "${'$'}p"; done
    find /sys/devices/platform /sys/devices/gadget /sys/devices/soc /sys/devices/soc.0 /sys/devices/virtual/android_usb -maxdepth 9 -name file -path '*lun*' 2>/dev/null || true
   """.trimIndent()).lines().filter { it.startsWith("/") }.distinct()
-  val luns = paths.mapNotNull { path -> runCatching { val p = path.removeSuffix("/file"); io.validate(p); val ro = io.exists("$p/ro"); val cd = io.exists("$p/cdrom"); Lun(p, backingFile(io.read(path)), if(ro) io.read("$p/ro") == "1" else true, cd && io.read("$p/cdrom") == "1", ro, cd) }.getOrNull() }
+  val luns = paths.map { path ->
+   val p = path.removeSuffix("/file"); io.validate(p)
+   val ro = io.exists("$p/ro"); val cd = io.exists("$p/cdrom")
+   Lun(p, backingFile(io.read(path)), !ro || io.read("$p/ro") == "1", cd && io.read("$p/cdrom") == "1", ro, cd)
+  }
   val privateLuns = luns.filter { it.path.contains("/usb_gadget/usbdroid/") }
   val visibleLuns = if(privateLuns.isNotEmpty()) privateLuns + luns.filter { it.file.isNotBlank() && it !in privateLuns } else luns
-  UsbStatus(true, io.shell.run("getprop sys.usb.state"), connection(visibleLuns), visibleLuns)
- } catch(e: Exception) { UsbStatus(error = e.message) }
+  return UsbStatus(true, io.shell.run("getprop sys.usb.state"), connection(visibleLuns), visibleLuns, configfsError = configfsError)
+ }
  suspend fun prepareConfigfs(): UsbStatus = withContext(Dispatchers.IO) { mutex.withLock {
-  ensurePrivateGadget()
-  inspectNow()
+  configfsError = null
+  inspectNow().also { _changes.tryEmit(it) }
  } }
  private fun ensurePrivateGadget() {
   io.shell.run("""
@@ -302,9 +324,10 @@ class UsbController(private val file: File, shell: Shell = SuShell) {
   if(settings.usbCompatibility && settings.autoUsb && b.id.startsWith("configfs:") && !backendState.optBoolean("compatibility")) {
    val props = JSONObject()
    for(name in listOf("sys.usb.config", "sys.usb.configfs", "sys.usb.state")) props.put(name, io.shell.run("getprop $name"))
-   if(props.getString("sys.usb.configfs") == "2" && UsbGadgetHal(io).available()) {
+   val hal = UsbGadgetHal(io)
+   if(props.getString("sys.usb.configfs") == "2" && hal.available()) {
     require(b.id.endsWith("/usbdroid")) { "USB HAL compatibility requires the USBDroid gadget" }
-    backendState.put("halFunctions", UsbGadgetHal.functions(props.getString("sys.usb.config")))
+    backendState.put("halFunctions", hal.captureFunctions(props.getString("sys.usb.config"), backendState.getJSONObject("otherControllers")))
    }
    backendState.put("usbProperties", props).put("compatibility", true)
   }
@@ -400,6 +423,7 @@ class UsbController(private val file: File, shell: Shell = SuShell) {
    appendLine("Assigned images: ${status.luns.count { it.file.isNotBlank() }}")
    appendLine("USB state describes enumeration only; host filesystem mount and storage I/O are not exposed by the standard gadget interface.")
    if(status.error != null) appendLine("Error: ${status.error}")
+   if(status.configfsError != null) appendLine("Private ConfigFS gadget: ${status.configfsError}")
    status.luns.forEach { appendLine("${it.path}\n  file=${it.file}\n  readOnly=${it.readOnly}; cdrom=${it.cdrom}; supportsRO=${it.supportsReadOnly}; supportsCD=${it.supportsCdrom}") }
    if(status.root) {
     fun read(label: String, command: String) { appendLine("\n[$label]"); appendLine(runCatching { io.shell.run(command) }.getOrElse { "Unavailable: ${it.message}" }) }

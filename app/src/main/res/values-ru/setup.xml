@@ -20,6 +20,7 @@
  <string name="setup_refresh">Обнаружить повторно</string>
  <string name="setup_no_lun">Устройства для подключения не найдены. Возможно, ядро не поддерживает USB Mass Storage. Попробуйте подготовить функцию ConfigFS и повторить обнаружение.</string>
  <string name="setup_prepare">Подготовить ConfigFS</string>
+ <string name="usb_private_failed">Root-доступ есть, но создать отдельное USB-устройство не удалось. Попробуйте перезагрузить телефон и повторить подготовку ConfigFS.\n%1$s</string>
  <string name="setup_lun_count">Найдено логических устройств: %1$d</string>
  <string name="setup_test_title">Тестовый образ</string>
  <string name="setup_test_body">Создайте FAT16-образ на 32 МиБ с тестом загрузки BIOS и UEFI x64. Он сохранится в папке приложения. Выберите свободный USB-хост и подключите образ.</string>

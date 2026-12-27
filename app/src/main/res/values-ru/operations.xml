@@ -27,7 +27,6 @@
  <string name="checksum_hold">Удерживайте алгоритм, чтобы вычислить хеш.</string>
  <string name="checksum_gestures">Нажатие на алгоритм копирует хеш. Удержание запускает пересчёт.</string>
  <string name="usb_idle">Нет подключённых образов</string>
- <string name="usb_hosted_count">Подключено образов: %1$d</string>
  <string name="operation_download">Скачивание…</string>
  <string name="operation_resize">Изменение размера образа…</string>
  <string name="operation_hybrid">Преобразование isohybrid…</string>

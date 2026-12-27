@@ -16,6 +16,7 @@ import java.util.UUID
 data class FolderShare(val folder: String, val gadget: String, val sandbox: String, val pid: Int, val connected: Boolean = false, val running: Boolean = true)
 class FolderUsb(private val context: Context, private val usb: UsbController, private val access: ImageAccess) {
  private val journal = File(context.filesDir, "folder-mtp.json")
+ internal val trafficFile = File(context.filesDir, "folder-mtp.io")
  private val _state = MutableStateFlow<FolderShare?>(null)
  val state = _state.asStateFlow()
  private fun q(s: String) = RootShell.quote(s)
@@ -39,7 +40,7 @@ class FolderUsb(private val context: Context, private val usb: UsbController, pr
   val temp = File(context.filesDir, "folder-mtp.tmp"); temp.writeText(state.toString()); check(temp.renameTo(journal))
  }
  suspend fun start(folder: String, readOnly: Boolean) {
-  val current = usb.inspect(); check(current.root) { current.error ?: "Root required" }
+  val current = usb.inspect().requireScanned()
   require(!usb.hasSessions() && current.luns.all { it.file.isBlank() }) { "Eject USB images first" }
   usb.serialized {
    val usbJournal = File(context.filesDir, "usb-state.json")
@@ -83,7 +84,12 @@ class FolderUsb(private val context: Context, private val usb: UsbController, pr
     """.trimIndent())
     run("cp ${q(config.path)} ${q("$sandbox/config")}")
     require(run("chroot ${q(sandbox)} /umtprd --check-storage /config").contains("MTP_STORAGE_READY=1")) { "MTP storage is unavailable" }
-    val pid = run("chroot ${q(sandbox)} /umtprd -conf /config < /dev/null > ${q(File(context.filesDir, "folder-mtp.log").path)} 2>&1 & echo \$!").toInt()
+    // Descriptor 3 is app-private, outside the shared folder and the responder's chroot.
+    val traffic = try {
+     java.io.RandomAccessFile(trafficFile, "rw").use { it.setLength(0); it.setLength(24) }
+     "USBDROID_TRAFFIC=1 3<>${q(trafficFile.path)} "
+    } catch(_: java.io.IOException) { "" }
+    val pid = run("${traffic}chroot ${q(sandbox)} /umtprd -conf /config < /dev/null > ${q(File(context.filesDir, "folder-mtp.log").path)} 2>&1 & echo \$!").toInt()
     state.put("pid", pid); save(state)
     run("for i in 1 2 3 4 5 6 7 8 9 10; do [ -e ${q("$sandbox/dev/mtp/ep1")} ] && exit 0; sleep 0.2; done; exit 1")
     val controller = controllers.keys().asSequence().map { controllers.getString(it) }.firstOrNull() ?: run("ls /sys/class/udc | head -n 1")
@@ -113,6 +119,7 @@ class FolderUsb(private val context: Context, private val usb: UsbController, pr
    if(current.isBlank()) UsbIo(SuShell).write(node, controllers.getString(node))
   }
   run("set -e; rm -f ${q("$sandbox/umtprd")} ${q("$sandbox/config")}; for p in ${q("$sandbox/storage")} ${q("$sandbox/dev/mtp")} ${q("$sandbox/dev")} ${q("$sandbox/tmp")} ${q("$sandbox/proc")} ${q(sandbox)}; do if [ -d \"\$p\" ]; then rmdir \"\$p\"; fi; done")
+  trafficFile.delete()
   journal.delete(); _state.value = null
  }
  suspend fun stop() = usb.serialized { if(journal.exists()) { val state = JSONObject(journal.readText()); if(state.getString("boot") != boot()) { journal.delete(); _state.value = null } else stopNow(state) } }

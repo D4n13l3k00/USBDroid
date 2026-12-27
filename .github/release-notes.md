@@ -1,47 +1,29 @@
-# USBDroid 1.3.0
+# USBDroid 1.4.0
 
 ## Русский
 
-### Новое
+### Активность USB
 
-- **Создание образов с MBR и GPT.** Можно выбрать образ без таблицы разделов или с одним разделом MBR/GPT. Выбор доступен и при создании образа из папки.
-- **Экран информации об образе:** таблица разделов, файловые системы, метки томов, размеры разделов и доступное свободное место.
-- **Выбор раздела** при открытии образа на телефоне.
-- **Проверка и исправление файловых систем.** Исправление выполняется на копии с сохранением резервной копии исходного образа. Резервную копию можно экспортировать.
+- Индикаторы показывают, когда компьютер читает данные с телефона или записывает их. Зелёный — чтение, оранжевый — запись.
+- Для каждого направления видны текущая скорость, объём данных за сеанс и график за последние 30 секунд.
+- Для образов статистика доступна, если ядро телефона предоставляет счётчики чтения и записи. Для папок по MTP учитываются только данные файлов, без служебного трафика.
 
 ### Исправления USB
 
-- Исправлена ошибка **`Device or resource busy`** при подключении образов на устройствах, где системный USB Gadget HAL повторно занимает контроллер. Режим совместимости теперь освобождает его через AIDL HAL и восстанавливает исходные USB-функции после извлечения.
-- **Режим совместимости добавлен в первоначальную настройку** — на шаги выбора USB-системы и подключения тестового образа.
-- При обнаружении занятого контроллера приложение объясняет причину и предлагает включить совместимость. Повторное подключение выполняется пользователем.
-- Уточнены статусы USB и MTP: готовность к подключению, фактическое соединение и приостановка USB.
-- Исправлена очистка MTP-конфигурации при завершении доступа к папке.
-
-### Ограничения
-
-- Для NTFS доступна базовая проверка; полная проверка выполняется через `chkdsk` в Windows.
-- Для Btrfs доступна проверка без автоматического исправления.
-- Поддержка USB Mass Storage и загрузки BIOS/UEFI зависит от ядра телефона и компьютера.
+- В режиме совместимости образы теперь подключаются и на прошивках, где Android не сообщает текущий режим USB через системные свойства. USBDroid определяет активные функции по ConfigFS и восстанавливает их после извлечения образа.
+- Ошибка подготовки USB больше не приводит к повторному запросу уже выданного root-доступа. Если создать отдельное USB-устройство не удалось, приложение ищет доступные системные накопители. Причину ошибки можно увидеть в настройках USB и диагностике.
+- Если не удалось проверить, подключён ли образ, приложение блокирует его изменение и удаление до успешной проверки.
 
 ## English
 
-### New
+### USB activity
 
-- **Create images with MBR or GPT.** Choose an image without a partition table or with a single MBR/GPT partition. This option is also available when creating an image from a folder.
-- **Image information screen:** partition table, file systems, volume labels, partition sizes, and available free space.
-- **Partition selection** when opening an image on the phone.
-- **File system checks and repairs.** Repairs run on a copy while preserving a backup of the original image. The backup can be exported.
+- Indicators show when the computer reads from the phone (green) or writes to it (orange).
+- Each direction shows the current speed, total data transferred during the session, and a 30-second graph.
+- Disk image statistics require kernel I/O counters. For folders shared over MTP, the app counts file data only, excluding protocol traffic.
 
 ### USB fixes
 
-- Fixed **`Device or resource busy`** errors when connecting images on devices where the system USB Gadget HAL reclaims the controller. Compatibility mode now releases it through the AIDL HAL and restores the original USB functions after ejecting.
-- **Compatibility mode is now available during first-run setup**, on the USB-system selection and test-image connection steps.
-- When the controller is occupied, the app explains the cause and offers to enable compatibility mode. Reconnecting remains a user action.
-- Clarified USB and MTP statuses: ready to connect, actually connected, and USB suspended.
-- Fixed MTP configuration cleanup when folder sharing ends.
-
-### Limitations
-
-- NTFS supports basic checks; use `chkdsk` in Windows for a full check.
-- Btrfs supports checks without automatic repair.
-- USB Mass Storage and BIOS/UEFI boot support depend on the phone kernel and the computer.
+- Compatibility mode can now connect images when Android leaves the USB mode properties empty. USBDroid reads the active functions from ConfigFS and restores them on eject.
+- USB setup errors no longer prompt you to grant root access again. If USBDroid cannot create a separate USB gadget, it looks for existing storage devices. USB settings and diagnostics show the cause of the error.
+- If the app cannot determine whether an image is connected, it blocks edits and deletion until the check succeeds.

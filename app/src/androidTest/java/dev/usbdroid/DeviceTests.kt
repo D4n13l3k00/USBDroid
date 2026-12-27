@@ -15,6 +15,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.work.*
 import dev.usbdroid.data.*
 import dev.usbdroid.ui.*
+import dev.usbdroid.usb.UsbCounters
+import dev.usbdroid.usb.UsbTrafficMeter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
@@ -183,9 +185,30 @@ class DeviceTests {
   compose.waitForIdle()
   compose.mainClock.advanceTimeBy(500)
   compose.waitForIdle()
-  compose.onNodeWithText(app.getString(R.string.usb_hosted_count, 1)).assertIsDisplayed()
+  compose.onNodeWithText(app.getString(R.string.usb_assigned_count, 1)).assertIsDisplayed()
+  compose.onNodeWithText(app.getString(R.string.usb_access_unavailable)).assertIsDisplayed()
+  compose.onNodeWithText(app.getString(R.string.usb_traffic_read)).assertDoesNotExist()
   compose.onNodeWithText("Fixture · ${app.getString(R.string.host_ro)}").assertIsDisplayed()
   compose.onNodeWithText("25%").assertIsDisplayed()
+ }
+ @Test fun trafficKeepsSessionTotalsWhenIdleAndHidesRatesOnDataLoss() {
+  val meter = UsbTrafficMeter()
+  val initial = UsbCounters(24, 1048576, 2048)
+  meter.sample(0, initial)
+  val current = initial.copy(read = 3145728)
+  val traffic = androidx.compose.runtime.mutableStateOf<dev.usbdroid.usb.UsbTraffic?>(meter.sample(500, current))
+  compose.setContent { USBDroidTheme(Preferences()) { Box(Modifier.safeDrawingPadding()) { UsbTrafficPanel(traffic.value) } } }
+  val readSpeed = app.getString(R.string.speed_value, "4.0 MiB")
+  val total = app.getString(R.string.usb_traffic_total, "3.0 MiB")
+  compose.onNodeWithText(readSpeed, useUnmergedTree = true).assertIsDisplayed()
+  compose.onNodeWithText(app.getString(R.string.usb_traffic_total, "2 KiB"), useUnmergedTree = true).assertIsDisplayed()
+  compose.runOnIdle { traffic.value = meter.sample(1000, current) }
+  compose.onNodeWithText(readSpeed, useUnmergedTree = true).assertDoesNotExist()
+  compose.onAllNodesWithText(app.getString(R.string.speed_value, "0 B"), useUnmergedTree = true).assertCountEquals(2)
+  compose.onNodeWithText(total, useUnmergedTree = true).assertIsDisplayed()
+  compose.runOnIdle { traffic.value = null }
+  compose.onNodeWithText(app.getString(R.string.usb_access_unavailable)).assertIsDisplayed()
+  compose.onNodeWithText(total, useUnmergedTree = true).assertDoesNotExist()
  }
  @Test fun welcomeExplainsRootBeforeAskingForPermissions() {
   val title = app.getString(R.string.welcome_title)

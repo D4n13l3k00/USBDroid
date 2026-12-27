@@ -3,7 +3,12 @@
  <string name="layout_none">None</string>
  <string name="layout_hint">MBR and GPT create one partition. The image size includes the partition table.</string>
  <string name="usb_assigned_count">Images assigned to USB: %1$d</string>
- <string name="usb_access_unavailable">Storage access: no kernel data</string>
+ <string name="usb_access_unavailable">USB activity data unavailable</string>
+ <string name="usb_traffic_read">Read</string>
+ <string name="usb_traffic_write">Write</string>
+ <string name="usb_traffic_total">Session: %1$s</string>
+ <string name="usb_traffic_window">−%1$d s</string>
+ <string name="usb_traffic_now">Now</string>
  <string name="usb_connection_suspended">USB connection suspended</string>
  <string name="folder_mtp_ready">MTP ready; waiting for a USB host</string>
 </resources>

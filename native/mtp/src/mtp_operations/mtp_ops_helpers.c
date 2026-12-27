@@ -20,7 +20,7 @@
 /**
  * @file   mtp_ops_helpers.c
  * @brief  mtp operations helpers
- * @author Jean-François DEL NERO <Jean-Francois.DELNERO@viveris.fr>
+ * @author Jean-FranÃ§ois DEL NERO <Jean-Francois.DELNERO@viveris.fr>
  */
 
 #include "buildconf.h"
@@ -161,9 +161,10 @@ mtp_size send_file_data( mtp_ctx * ctx, fs_entry * entry,mtp_offset offset, mtp_
 
 			if( !ctx->cancel_req )
 			{
-
-				write_usb(ctx->usb_ctx, EP_DESCRIPTOR_IN, usb_buffer_ptr, ofs);
-
+				int sent = write_usb(ctx->usb_ctx, EP_DESCRIPTOR_IN, usb_buffer_ptr, ofs);
+				int header = ofs - (int)blocksize;
+				if(ctx->traffic && sent > header)
+					__atomic_fetch_add(&ctx->traffic->read_bytes, sent - header, __ATOMIC_RELAXED);
 			}
 
 			ofs = 0;

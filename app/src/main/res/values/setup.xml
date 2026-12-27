@@ -20,6 +20,7 @@
  <string name="setup_refresh">Detect again</string>
  <string name="setup_no_lun">No hosting devices were found. The kernel may lack USB Mass Storage support. Try preparing a ConfigFS function, then detect again.</string>
  <string name="setup_prepare">Prepare ConfigFS</string>
+ <string name="usb_private_failed">Root access granted, but the phone could not create a separate USB gadget. Try restarting the phone and preparing ConfigFS again.\n%1$s</string>
  <string name="setup_lun_count">Hosting devices found: %1$d</string>
  <string name="setup_test_title">Test image</string>
  <string name="setup_test_body">Create a 32 MiB FAT16 image with a BIOS and UEFI x64 boot test. It will be stored in the app folder. Select a free USB host and connect the image.</string>

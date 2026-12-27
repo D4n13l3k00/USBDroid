@@ -21,9 +21,11 @@ class UsbGadgetHalTest {
   var reject = false
   var failBind = false
   var linked = true
+  var systemLinks = listOf("ffs.mtp")
   override fun run(script: String): String {
    val values = Regex("'([^']*)'").findAll(script).map { it.groupValues[1] }.toList()
    return when {
+    script.startsWith("set -e") -> systemLinks.joinToString("\n") { "/config/usb_gadget/g1/functions/$it" }
     script.startsWith("service call ") -> {
      if(reject) return "Result: Parcel(ffffffff)"
      val requested = Regex("1 i64 (\\d+) null").find(script)!!.groupValues[1].toLong()
@@ -66,6 +68,45 @@ class UsbGadgetHalTest {
   val shell = HalShell().apply { reject = true }
   assertThrows(IllegalStateException::class.java) { ConfigFsBackend(UsbIo(shell), gadget).activate(lun, "mass_storage", snapshot()) }
   assertEquals(controller, shell.systemController); assertEquals("", shell.privateController)
+ }
+ @Test fun emptyPropertiesRestoreMtpFromTheBoundGadgetAfterEject() {
+  val shell = HalShell().apply { functions = 4L }
+  val state = snapshot()
+  val mask = UsbGadgetHal(UsbIo(shell)).captureFunctions("", state.getJSONObject("otherControllers"))
+  state.put("halFunctions", mask)
+  ConfigFsBackend(UsbIo(shell), gadget).activate(lun, "mass_storage", state)
+  assertEquals(controller, shell.privateController)
+  assertEquals(0L, shell.functions)
+  ConfigFsBackend(UsbIo(shell), gadget).restore(JSONObject(state.toString()))
+  assertEquals(4L, shell.functions)
+  assertEquals(controller, shell.systemController)
+  assertEquals("", shell.privateController)
+ }
+ @Test fun emptyPropertiesUseAllLinkedFunctionsButNotUnknownOrDuplicateInstances() {
+  val shell = HalShell()
+  val hal = UsbGadgetHal(UsbIo(shell))
+  val owners = snapshot().getJSONObject("otherControllers")
+  shell.systemLinks = listOf("ffs.mtp", "ffs.adb")
+  assertEquals(5L, hal.captureFunctions("", owners))
+  shell.systemLinks = listOf("ncm.gs6", "ffs.adb")
+  assertEquals(1025L, hal.captureFunctions("", owners))
+  for(links in listOf(emptyList(), listOf("ffs.mtp", "ffs.diag"), listOf("ffs.mtp", "mtp.gs0"))) {
+   shell.systemLinks = links
+   assertThrows(IllegalStateException::class.java) { hal.captureFunctions("", owners) }
+  }
+  assertEquals(controller, shell.systemController)
+ }
+ @Test fun emptyPropertiesRequireOneStableControllerOwner() {
+  val shell = HalShell()
+  val hal = UsbGadgetHal(UsbIo(shell))
+  val owners = JSONObject()
+  assertThrows(IllegalStateException::class.java) { hal.captureFunctions("", owners) }
+  owners.put(system, controller).put("/config/usb_gadget/g2/UDC", "controller1")
+  assertThrows(IllegalStateException::class.java) { hal.captureFunctions("", owners) }
+  owners.remove("/config/usb_gadget/g2/UDC")
+  shell.systemController = ""
+  assertThrows(IllegalStateException::class.java) { hal.captureFunctions("", owners) }
+  assertEquals(5L, hal.captureFunctions("mtp,adb", owners))
  }
  @Test fun preservesCombinedFunctionsAndRejectsUnknownVendorModes() {
   assertEquals(5L, UsbGadgetHal.functions("mtp,adb"))

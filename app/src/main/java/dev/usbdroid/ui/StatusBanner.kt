@@ -1,6 +1,8 @@
 package dev.usbdroid.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,11 +10,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.usbdroid.*
 import dev.usbdroid.R
+import dev.usbdroid.usb.ConnectionState
 import org.json.JSONObject
 
 @Composable fun StatusBanner(state: AppState, openUpdate: () -> Unit = {}, cancel: (String) -> Unit = {}) {
@@ -20,7 +25,7 @@ import org.json.JSONObject
  val active = state.jobs.filter { it.running }
  val immediate = state.operations.filter { key -> key.substringBefore(':') in setOf("inspect", "prepare", "host", "eject", "eject-all", "eject-image", "create", "setup-create", "remove", "bulk-hide", "bulk-delete", "refresh", "restore-hidden", "usb-mode", "local-mount", "local-unmount", "image-file", "folder-mtp", "folder-mtp-stop", "folder-discard", "folder-estimate", "folder-preview", "recovery") }.filterNot { key -> active.any { it.operationKey() == key } }
  Surface(Modifier.fillMaxWidth().animateContentSize(tween(220)).padding(horizontal = 16.dp, vertical = 8.dp), shape = RoundedCornerShape(16.dp), color = androidx.compose.ui.graphics.Color.Transparent) {
-  Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  Column(Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .45f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Icon(Icons.Rounded.Usb, null, tint = if(hosted.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
     Column {
@@ -30,9 +35,16 @@ import org.json.JSONObject
    }
    if(hosted.isNotEmpty()) {
     Text(usbConnectionText(state.usb.cable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(stringResource(R.string.usb_access_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    when(ConnectionState.from(state.usb.cable)) {
+     ConnectionState.CONFIGURED -> key(hosted) { LiveUsbTraffic() }
+     ConnectionState.UNKNOWN -> UsbTrafficPanel(null)
+     else -> Unit
+    }
    }
-   state.folderShare?.let { share -> Text(java.io.File(share.folder).name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+   state.folderShare?.let { share ->
+    Text(java.io.File(share.folder).name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    if(share.running && share.connected) key(share.pid) { LiveUsbTraffic(share.pid) }
+   }
    state.localImages.forEach { image -> Text("${image.title} · ${stringResource(R.string.mount_phone_mode, stringResource(if(image.readOnly) R.string.folder_read_only else R.string.folder_read_write))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
    immediate.forEach { key -> LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(operationLabel(key)), style = MaterialTheme.typography.bodySmall) }
    active.forEach { job ->

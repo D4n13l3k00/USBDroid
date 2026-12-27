@@ -120,8 +120,8 @@ class Library(val context: Context, val dao: AppDao, private val usb: UsbControl
  suspend fun assertDetached(image: ImageEntry) {
   val status = usb.inspect()
   if(image.physicalPath != null) {
+   status.requireScanned()
    usb.assertLocalDetached(image.physicalPath)
-   check(status.root) { status.error ?: "Root required to verify USB state" }
    val canonical = RootShell.run("readlink -f ${RootShell.quote(image.physicalPath)}")
    check(status.luns.none { it.file == canonical || it.file == image.physicalPath }) { "Eject the image first" }
   }

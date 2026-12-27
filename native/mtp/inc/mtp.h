@@ -100,6 +100,13 @@ typedef struct mtp_storage_
 #define UMTP_STORAGE_READONLY    0x00000001
 #define UMTP_STORAGE_READWRITE   0x00000000
 
+/* Shared with USBDroid, from the USB host's point of view. */
+typedef struct {
+	uint64_t pid;
+	uint64_t read_bytes;
+	uint64_t written_bytes;
+} mtp_traffic;
+
 typedef struct mtp_ctx_
 {
 	uint32_t session_id;
@@ -153,6 +160,7 @@ typedef struct mtp_ctx_
 
 	volatile int cancel_req;
 	volatile int transferring_file_data;
+	mtp_traffic *traffic;
 
 	pthread_mutexattr_t cancel_mutex_attr;
 	pthread_mutex_t cancel_mutex;

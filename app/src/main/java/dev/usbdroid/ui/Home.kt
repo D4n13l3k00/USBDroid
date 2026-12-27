@@ -253,8 +253,12 @@ private fun hostModeTextValue(lun: Lun) = if(lun.cdrom) "CD-ROM" else if(lun.rea
   item { Toggle(stringResource(R.string.ui_100), stringResource(R.string.ui_101), state.preferences.keepAwake, enabled = !busy) { model.settings(state.preferences.copy(keepAwake = it)) } }
   item { ListItem(headlineContent = { Text(stringResource(R.string.usb_connection_title)) }, supportingContent = { Text(usbConnectionText(state.usb.cable)) }, leadingContent = { Icon(Icons.Rounded.Cable, null) }, trailingContent = { BusyIconButton(state.rootBusy, model::inspect) { Icon(Icons.Rounded.Refresh, stringResource(R.string.ui_86)) } }) }
 
-  if(state.usb.luns.isEmpty()) item { BusyTextButton(stringResource(R.string.setup_prepare), state.working("prepare"), model::prepare, Modifier.padding(horizontal = 20.dp)) }
-  state.usb.error?.let { error -> item { ErrorExplanation(error, Modifier.padding(horizontal = 20.dp), compact = true, recover = { model.inspect() }) } }
+  if(state.usb.luns.isEmpty() || state.usb.configfsError != null) item {
+   Column(Modifier.padding(horizontal = 20.dp)) {
+    state.usb.problemText()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    BusyTextButton(stringResource(R.string.setup_prepare), state.working("prepare"), model::prepare)
+   }
+  }
   item { SettingsLink(stringResource(R.string.usb_advanced), Icons.Rounded.SettingsInputComponent) { open("usbsettings") } }
   item { SettingsLink(stringResource(R.string.ui_87), Icons.Rounded.AutoFixHigh) { model.setup(step = -1); open("wizard") } }
   item { SettingsSection(stringResource(R.string.settings_support)) }

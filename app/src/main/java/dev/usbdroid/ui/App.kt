@@ -29,6 +29,7 @@ fun sizeText(bytes: Long) = if(bytes >= 1073741824) String.format(Locale.US, "%.
   detail(index)
  } }, { TextButton(close) { Text(stringResource(R.string.ui_67)) } })
 }
+@Composable internal fun UsbStatus.problemText(): String? = error ?: configfsError?.let { stringResource(R.string.usb_private_failed, it) }
 @Composable fun HostImageDialog(image: ImageEntry, state: AppState, close: () -> Unit, host: (Lun, HostMode) -> Unit, eject: () -> Unit) {
  var selected by rememberSaveable { mutableIntStateOf(0) }; var mode by rememberSaveable { mutableStateOf(runCatching { HostMode.valueOf(state.preferences.lastHostMode) }.getOrDefault(HostMode.READ_ONLY)) }
  val lun = state.usb.luns.getOrNull(selected)
@@ -37,7 +38,7 @@ fun sizeText(bytes: Long) = if(bytes >= 1073741824) String.format(Locale.US, "%.
  val valid = !connected && lun != null && lun.file.isBlank() && (!mode.cd || lun.supportsCdrom) && (lun.supportsReadOnly || mode.ro == lun.readOnly)
  ImagePopup(close, { Text(image.title) }, {
   Text(stringResource(if(connected) R.string.details_hosted else R.string.details_detached), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-  if(state.usb.luns.isEmpty()) Text(state.usb.error ?: stringResource(R.string.ui_129))
+  if(state.usb.luns.isEmpty()) Text(state.usb.problemText() ?: stringResource(R.string.ui_129))
   state.usb.luns.forEachIndexed { i, entry -> ListItem(colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), headlineContent = { Text(entry.title) }, supportingContent = { Text(entry.file.ifBlank { stringResource(R.string.ui_89) }) }, leadingContent = { RadioButton(selected == i, { selected = i }, enabled = !busy && !state.rootBusy) }) }
   HorizontalDivider()
   HostMode.entries.forEach { m -> ListItem(colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), headlineContent = { Text(hostModeText(m)) }, leadingContent = { RadioButton(mode == m, { mode = m }, enabled = !busy && lun != null && (!m.cd || lun.supportsCdrom) && (lun.supportsReadOnly || m.ro == lun.readOnly)) }) }

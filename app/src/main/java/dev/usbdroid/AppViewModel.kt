@@ -82,7 +82,7 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
  } }
  fun ejectImages(images: List<ImageEntry>, finished: () -> Unit = {}) = launch("eject-all", finished) {
   val paths = images.mapNotNull { it.physicalPath }.toSet()
-  usb.inspect().luns.filter { it.file in paths }.forEach { usb.eject(it) }
+  usb.inspect().requireScanned().luns.filter { it.file in paths }.forEach { usb.eject(it) }
   _state.update { it.copy(usb = usb.inspect()) }; if(!usb.hasSessions()) app.stopService(Intent(app, HostingService::class.java))
  }
  private fun launch(key: String = "", finished: () -> Unit = {}, block: suspend () -> Unit) {
@@ -181,6 +181,11 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
  }
  fun checkUsb(system: String, mode: String, loaded: (String) -> Unit) = launch("usb-check") {
   val status = usb.inspect()
+  val failure = if(status.root) status.error else app.getString(R.string.error_root)
+  if(failure != null) {
+   withContext(Dispatchers.Main) { loaded(failure) }
+   return@launch
+  }
   val candidates = status.luns.filter { system != "configfs" || it.path.contains("/functions/") }
   val node = usb.serialized {
    RootShell.inMountNamespace(when(system) {
@@ -191,9 +196,9 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
    }).isNotBlank()
   }
   val result = when {
-   !status.root -> app.getString(R.string.error_root)
    !node && system != "auto" -> app.getString(R.string.usb_check_missing, system)
    mode == "none" -> app.getString(R.string.usb_check_disabled)
+   candidates.isEmpty() && status.configfsError != null -> app.getString(R.string.usb_private_failed, status.configfsError)
    candidates.isEmpty() -> app.getString(R.string.usb_check_no_lun)
    else -> app.getString(R.string.usb_check_ready, candidates.size, candidates.count { it.supportsReadOnly }, candidates.count { it.supportsCdrom })
   }
@@ -277,7 +282,7 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
   val path = image.physicalPath ?: error(app.getString(R.string.copy_required))
   val current = usb.inspect()
   _state.update { it.copy(usb = current) }
-  check(current.root) { current.error ?: app.getString(R.string.root_required_title) }
+  current.requireScanned()
   require(current.luns.none { it.file == path }) { app.getString(R.string.image_already_connected) }
   val selected = current.luns.firstOrNull { it.path == lun.path } ?: error(app.getString(R.string.mode_unavailable))
   require(selected.file.isBlank()) { app.getString(R.string.mode_unavailable) }
@@ -289,7 +294,7 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
  fun eject(lun: Lun) = launch("eject:${lun.path}") { usb.eject(lun); val value = usb.inspect(); _state.update { it.copy(usb = value) }; if(!usb.hasSessions()) app.stopService(Intent(app, HostingService::class.java)) }
  fun ejectAll() = launch("eject-all") { usb.ejectAll(); _state.update { it.copy(usb = usb.inspect()) }; app.stopService(Intent(app, HostingService::class.java)) }
  fun ejectImage(image: ImageEntry) = launch("eject-image:${image.id}") {
-  usb.inspect().luns.filter { it.file == image.physicalPath }.forEach { usb.eject(it) }
+  usb.inspect().requireScanned().luns.filter { it.file == image.physicalPath }.forEach { usb.eject(it) }
   _state.update { it.copy(usb = usb.inspect()) }; if(!usb.hasSessions()) app.stopService(Intent(app, HostingService::class.java))
  }
  fun mode(mode: String, permanent: Boolean, finished: () -> Unit = {}) = launch("usb-mode", finished) { usb.setMode(mode, permanent); _state.update { it.copy(usb = usb.inspect()) } }
@@ -361,7 +366,7 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
   val existing = dao.job(_state.value.preferences.setupJob)
   require(existing?.state !in listOf("RUNNING", "QUEUED"))
   val oldImage = existing?.let { dao.image(it.result) }
-  val oldLun = usb.inspect().luns.firstOrNull { it.file == oldImage?.physicalPath }
+  val oldLun = usb.inspect().requireScanned().luns.firstOrNull { it.file == oldImage?.physicalPath }
   if(oldLun != null) { usb.eject(oldLun); _state.update { it.copy(usb = usb.inspect()) } }
   val id = UUID.randomUUID().toString()
   val args = JSONObject().put("name", "USBDroid-test-${System.currentTimeMillis()}.${if(cdrom) "iso" else "img"}").put("mib", 32).put("fat", !cdrom).put("allocate", false).put("storage", "default").put("testBoot", !cdrom).put("testCD", cdrom)
@@ -373,7 +378,7 @@ class AppViewModel(application: Application): AndroidViewModel(application) {
  fun finishSetup(finished: () -> Unit = {}) = launch("setup-finish", finished) {
   val job = dao.job(_state.value.preferences.setupJob)
   val image = job?.let { dao.image(it.result) }
-  val lun = usb.inspect().luns.firstOrNull { it.path == _state.value.preferences.setupLun && it.file == image?.physicalPath }
+  val lun = usb.inspect().requireScanned().luns.firstOrNull { it.path == _state.value.preferences.setupLun && it.file == image?.physicalPath }
   if(lun != null) usb.eject(lun)
   _state.update { it.copy(usb = usb.inspect()) }
   if(!usb.hasSessions()) app.stopService(Intent(app, HostingService::class.java))
